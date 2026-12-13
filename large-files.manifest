@@ -1,0 +1,16 @@
+# sha256	size	mode	path
+a871130d810536f7bb924c8aeaff57c66de27bed9b13d0ccafba25fdcc8bd02d	135201016	755	toolchains/ndk/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin/clang-18
+77585ddeeffef80a86a15d7b1e626402e9d78f485d039ef07200951a223ac12e	172534280	644	toolchains/ndk/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/lib/liblldb.so
+9f0268d8eccafcf70e4327d5cc240e5d4908191514cce44107704ddb82312cdc	251551824	755	workspace/prebuilts/clang-tools/darwin-x86/lib64/libclang-cpp.dylib
+e89831e8a90b162cc793ac25ddbe2a1e9dbb013dc9017006675554c492ef7114	114456104	644	workspace/prebuilts/clang-tools/linux-x86/lib64/libclang-cpp.so.17
+25617ca38946d0e7476025e6fa4c15fb386894b75d9372e63a9f3cec47988ce0	142226544	755	workspace/prebuilts/clang/host/linux-x86/clang-r487747c/bin/clang-17
+c9e809e56aac10fdcdfcd3193574e03507c51a409801f1bdc2247135b64f24c5	117363096	644	workspace/prebuilts/clang/host/linux-x86/clang-r487747c/lib/libLLVM-17.so
+22768b822350714a197522b14ede610a0a50700383cac94cafe14a652605d2a1	195822824	644	workspace/prebuilts/clang/host/linux-x86/clang-r487747c/lib/libclang-cpp.so.17
+e6ac9c865a1e8d805af84bc835ff20521d8f04c97d638f9452bee84defd535bc	118235744	644	workspace/prebuilts/clang/host/linux-x86/clang-r487747c/lib/libclang.so
+5d8deb3054919ab121a9feb462f9340d50722656d8734495b4252f9036b1c8fc	169018632	644	workspace/prebuilts/clang/host/linux-x86/clang-r487747c/lib/liblldb.so.17.0.2
+a1380e10255a6acea59cc2d231c336967a0febcd8c9b08ca37eb2cd9f7815931	118470088	644	workspace/prebuilts/clang/host/linux-x86/clang-r487747c/musl/lib/libclang.so
+f239133abe522bb018dac4b12c1bd5b66bea9cec99d28a09663ba7dc666c247b	116669936	644	workspace/prebuilts/clang/host/linux-x86/clang-stable/lib/libclang.so
+52368122e7c8d167e89f470c81d1213c8cd1ac37241e6d92612fbed755f684f4	212883391	644	workspace/prebuilts/clang/host/linux-x86/profiles/bolt-r498229/clang.fdata
+22a21df7aa15cb4f33b7929835990539e581fe6dad41e0808695a46d52bb2dcc	300237696	644	workspace/prebuilts/clang/host/linux-x86/profiles/pgo-r498229/r498229.profdata
+4a387db810ac494d0e1f0a388549408140e7df802a3761bc243c6abf63b0ad44	142479402	644	workspace/prebuilts/jdk/jdk11/linux-x86/lib/modules
+f44a2be2693d63f0ce7ba0ec5ce418b64c5a06c8fa7646ef9a3d4d54801f6f95	102102848	644	workspace/prebuilts/ndk-r23/toolchains/llvm/prebuilt/linux-x86_64/lib64/liblldb.so.12.0.8git

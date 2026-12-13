@@ -1,0 +1,21 @@
+/out/
+/dist/
+/workspace/out/
+/workspace/bazel-*
+# BEGIN split large files (restored by hydrate.sh)
+/toolchains/ndk/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin/clang-18
+/toolchains/ndk/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/lib/liblldb.so
+/workspace/prebuilts/clang-tools/darwin-x86/lib64/libclang-cpp.dylib
+/workspace/prebuilts/clang-tools/linux-x86/lib64/libclang-cpp.so.17
+/workspace/prebuilts/clang/host/linux-x86/clang-r487747c/bin/clang-17
+/workspace/prebuilts/clang/host/linux-x86/clang-r487747c/lib/libLLVM-17.so
+/workspace/prebuilts/clang/host/linux-x86/clang-r487747c/lib/libclang-cpp.so.17
+/workspace/prebuilts/clang/host/linux-x86/clang-r487747c/lib/libclang.so
+/workspace/prebuilts/clang/host/linux-x86/clang-r487747c/lib/liblldb.so.17.0.2
+/workspace/prebuilts/clang/host/linux-x86/clang-r487747c/musl/lib/libclang.so
+/workspace/prebuilts/clang/host/linux-x86/clang-stable/lib/libclang.so
+/workspace/prebuilts/clang/host/linux-x86/profiles/bolt-r498229/clang.fdata
+/workspace/prebuilts/clang/host/linux-x86/profiles/pgo-r498229/r498229.profdata
+/workspace/prebuilts/jdk/jdk11/linux-x86/lib/modules
+/workspace/prebuilts/ndk-r23/toolchains/llvm/prebuilt/linux-x86_64/lib64/liblldb.so.12.0.8git
+# END split large files

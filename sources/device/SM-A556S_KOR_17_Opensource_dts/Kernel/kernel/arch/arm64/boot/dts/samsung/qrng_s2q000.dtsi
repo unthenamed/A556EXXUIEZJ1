@@ -1,0 +1,46 @@
+#define EXYNOS_PIN_PULL_NONE		0
+#define EXYNOS_PIN_PULL_DOWN		1
+#define EXYNOS_PIN_PULL_UP		3
+
+&pinctrl_3 {
+	qrng_en_gpio: qrng_en_gpio {
+		samsung,pins = SEC_GPIO(AP,gpb0,gpb0,0), SEC_GPIO(AP,gpb0,gpb0,1);
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+
+&pinctrl_1 {
+	qrng_i2c_bus: qrng_i2c_bus {
+		samsung,pins = SEC_GPIO(AP,gpm0,gpm0,0), SEC_GPIO(AP,gpm1,gpm1,0);
+		samsung,pin-function = <0x02>;
+		#if 1
+		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
+		#else
+		samsung,pin-pud = <0>;
+		#endif
+		samsung,pin-drv = <0>;
+	};
+};
+
+&hsi2c_13 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	clock-frequency = <400000>;
+	samsung,reset-before-trans;
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&qrng_i2c_bus>;
+
+	qrng@37 {
+		compatible = "qrng,qrng-i2c";
+		qrng,gpio_ldo_en = <SEC_GPIO_REF(AP,gpb0,gpb0,1) 0>;
+		qrng,gpio_pwdn = <SEC_GPIO_REF(AP,gpb0,gpb0,0) 0>;
+		reg = <0x37>;			/* 1 bit right shift */
+		pinctrl-names = "default";
+		pinctrl-0 = <&qrng_en_gpio>;
+	};
+};
