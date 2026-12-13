@@ -11,9 +11,9 @@ Isi repo ini hanya **toolchain yang sudah diekstrak** — tidak ada file
   - `prebuilts`  -> `../../workspace/prebuilts`
   - `tools`      -> `../../workspace/tools`
 
-`build/`, `external/` dan `tools/` berasal dari `extras/workspace/`,
-sedangkan `prebuilts/` berasal dari repo `a55x-prebuilts`.  Symlink di
-atas hanya untuk memudahkan inspeksi; tidak ada duplikasi isi.
+`build/`, `external/` dan `tools/` berada di `workspace/`, sedangkan
+`prebuilts/` berasal dari `workspace/prebuilts`.  Symlink di atas hanya
+untuk memudahkan inspeksi; tidak ada duplikasi isi.
 
 Arsip sumber (`toolchain.tar.gz`, `ndk.zip`) **tidak** disimpan di repo.
 Kalau perlu membuat ulang `workspace/`, unduh arsip resmi Samsung lalu
