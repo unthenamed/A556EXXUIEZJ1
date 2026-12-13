@@ -1,0 +1,8 @@
+[submodule "samtimer"]
+	path = samtimer
+	url = ../samtimer-a556e.git
+	branch = main
+[submodule "third_party/KernelSU-Next-Samsung"]
+	path = third_party/KernelSU-Next-Samsung
+	url = ../KernelSU-Next-Samsung.git
+	branch = a556e

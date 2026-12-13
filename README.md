@@ -20,16 +20,54 @@ sehingga bisa langsung di-build. Tidak ada file arsip (`.zip`, `.tar.gz`,
 | `toolchains/ndk/android-ndk-r27c/` | NDK r27c untuk membangun `ksud` |
 | `toolchains/extracted/` | Symlink ke komponen toolchain di workspace |
 | `sources/` | Source vendor hasil ekstrak (platform + DTS) |
-| `third_party/KernelSU-Next-Samsung/` | Integrasi KernelSU (kernel + userspace) |
-| `samtimer/` | Tool exploit/`ksud` untuk KernelSU |
+| `third_party/KernelSU-Next-Samsung/` | Submodule: `unthenamed/KernelSU-Next-Samsung` — integrasi KernelSU |
+| `samtimer/` | Submodule: `unthenamed/samtimer-a556e` — tool exploit/`ksud` |
 | `scripts/` | Skrip build |
 
 ## Clone
 
 ```bash
-git clone git@github.com:unthenamed/A556EXXUIEZJ1.git
+git clone --recurse-submodules git@github.com:unthenamed/A556EXXUIEZJ1.git
 cd A556EXXUIEZJ1
 ./setup.sh
+```
+
+Jika repo sudah terlanjur di-clone tanpa submodule:
+
+```bash
+git submodule update --init --recursive
+```
+
+## Submodule
+
+Dua bagian adalah repo terpisah dan di-pin ke commit tertentu:
+
+| Submodule | Repo | Branch |
+|-----------|------|--------|
+| `samtimer/` | `unthenamed/samtimer-a556e` | `main` |
+| `third_party/KernelSU-Next-Samsung/` | `unthenamed/KernelSU-Next-Samsung` | `a556e` |
+
+Alur update:
+
+```bash
+# ubah + push di repo submodule
+cd samtimer
+git add -A && git commit -m "..." && git push
+cd ..
+
+# perbarui pin di repo utama lalu push
+git add samtimer
+git commit -m "Update samtimer"
+git push
+```
+
+Atau tarik versi terbaru dari branch yang terpasang:
+
+```bash
+git submodule update --remote --merge
+git add samtimer third_party/KernelSU-Next-Samsung
+git commit -m "Update submodules"
+git push
 ```
 
 ## File besar
@@ -59,8 +97,10 @@ Hasil build ditulis ke `out/dist/a556e-user/` (tidak masuk repo).
 
 ### KernelSU (LKM)
 
-`third_party/KernelSU-Next-Samsung` berisi integrasi KernelSU. Modul
-`kernelsu.ko` dibangun terpisah sebagai LKM:
+`third_party/KernelSU-Next-Samsung` berisi integrasi KernelSU
+(submodule, branch `a556e`). Branch itu menyertakan LKM siap pakai
+`userspace/ksud/bin/aarch64/android14-6.1_kernelsu.ko`
+(sha256 `3995de7e…`) untuk late-load. Modul juga bisa dibangun ulang:
 
 ```bash
 ./scripts/build_kernelsu_lkm.sh

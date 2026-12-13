@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
+if [[ ! -e samtimer/.git ]]; then
+    echo "[*] initializing submodules"
+    git submodule update --init --recursive
+fi
+
 if [[ -x ./hydrate.sh ]]; then
     ./hydrate.sh
 fi
