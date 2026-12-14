@@ -29,8 +29,8 @@ if [ -z "${SEED_SYMVERS:-}" ]; then
 		sort -nr | head -1 | cut -d' ' -f2-)
 fi
 
-# Manager identity/cert must match the signed APK.  The public cert metadata is
-# committed; the private keystore stays outside the repo.
+# Manager identity/cert must match the signed APK.  The cert metadata and the
+# keystore are both public under scripts/certs/.
 SPOOF_ENV=${SPOOF_ENV:-$ROOT/scripts/a556e-spoof.env}
 if [ -z "${CERT_ENV:-}" ]; then
 	if [ -f "$ROOT/scripts/certs/manager-cert.env" ]; then
