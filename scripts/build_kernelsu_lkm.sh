@@ -8,10 +8,35 @@ ROOT=${ROOT:-/root/A556EXXUIEZJ1}
 SRC=${SRC:-$ROOT/workspace/kernel}
 KSU_REPO=${KSU_REPO:-$ROOT/third_party/KernelSU-Next-Samsung}
 KSU_TAG=${KSU_TAG:-v3.2.0}
+# The copied repo has no tags and its .git is a submodule gitdir, so Kbuild
+# cannot count the tag's commits.  Pin the count from the pristine submodule.
+KSU_GIT_VERSION=${KSU_GIT_VERSION:-$(git -C "$KSU_REPO" rev-list --count HEAD 2>/dev/null || echo 0)}
 
 # Prepared objtree seeded from the successful Kleaf sandbox build.
 OBJ=${OBJ:-$ROOT/out/kbuild/a556e}
-SEED=${SEED:-$ROOT/workspace/out/bazel/output_user_root/2ca1cb104aba9adb9a7b0ba515c8e812/sandbox/processwrapper-sandbox/1/execroot/__main__/out/android14-6.1/kernel}
+# Find the sandbox that carries the real objtree (scripts/mod/modpost,
+# include/generated, .o/.cmd).  Sandbox numbers change between builds, so pick
+# the newest matching one instead of hardcoding it.
+BAZEL_SB=${BAZEL_SB:-$ROOT/workspace/out/bazel/output_user_root/2ca1cb104aba9adb9a7b0ba515c8e812/sandbox/processwrapper-sandbox}
+if [ -z "${SEED:-}" ]; then
+	SEED=$(find "$BAZEL_SB" -maxdepth 7 -type d -path '*/android14-6.1/kernel' 2>/dev/null |
+		while read -r d; do
+			[ -x "$d/scripts/mod/modpost" ] && printf '%s %s\n' "$(stat -c %Y "$d/.config" 2>/dev/null || echo 0)" "$d"
+		done | sort -nr | head -1 | cut -d' ' -f2-)
+fi
+if [ -z "${SEED_SYMVERS:-}" ]; then
+	SEED_SYMVERS=$(find "$BAZEL_SB" -maxdepth 7 -type f -path '*/android14-6.1/kernel/Module.symvers' -printf '%T@ %p\n' 2>/dev/null |
+		sort -nr | head -1 | cut -d' ' -f2-)
+fi
+
+# Manager identity/cert must match the signed APK; values live outside the repo.
+SPOOF_ENV=${SPOOF_ENV:-$ROOT/scripts/a556e-spoof.env}
+CERT_ENV=${CERT_ENV:-/root/keys/manager-cert.env}
+if [ -f "$SPOOF_ENV" ]; then . "$SPOOF_ENV"; fi
+if [ -f "$CERT_ENV" ]; then . "$CERT_ENV"; fi
+MANAGER_PACKAGE=${MANAGER_PACKAGE:-}
+KSU_NEXT_MANAGER_SIZE=${KSU_NEXT_MANAGER_SIZE:-${MANAGER_CERT_SIZE:-}}
+KSU_NEXT_MANAGER_HASH=${KSU_NEXT_MANAGER_HASH:-${MANAGER_CERT_HASH:-}}
 
 # Build the module out of a copy of the repo so third_party stays clean.
 BUILD_REPO=${BUILD_REPO:-$ROOT/out/ksu/KernelSU-Next-Samsung}
@@ -35,6 +60,10 @@ if [ ! -d "$OBJ" ]; then
 	mkdir -p "$(dirname "$OBJ")"
 	echo "Seeding objtree from: $SEED"
 	cp -a "$SEED" "$OBJ"
+fi
+# The real objtree sandbox has no Module.symvers; take it from the dist sandbox.
+if [ ! -s "$OBJ/Module.symvers" ] && [ -s "$SEED_SYMVERS" ]; then
+	cp -f "$SEED_SYMVERS" "$OBJ/Module.symvers"
 fi
 for f in .config include/config/auto.conf include/generated/autoconf.h \
 	 Module.symvers include/generated/utsrelease.h localversion; do
@@ -63,6 +92,15 @@ echo "== release       : $(cat "$OBJ/include/config/kernel.release")"
 # dependency for module BTF: the prepared tree has vmlinux, but not all
 # built-in objects, so letting Kbuild touch vmlinux would restart a full
 # kernel build. Module BTF is optional; KSU resolves via vmlinux BTF.
+EXTRA_ARGS=()
+if [ -n "$KSU_NEXT_MANAGER_SIZE" ] && [ -n "$KSU_NEXT_MANAGER_HASH" ]; then
+	EXTRA_ARGS+=(KSU_NEXT_MANAGER_SIZE="$KSU_NEXT_MANAGER_SIZE"
+	             KSU_NEXT_MANAGER_HASH="$KSU_NEXT_MANAGER_HASH")
+fi
+if [ -n "$MANAGER_PACKAGE" ]; then
+	EXTRA_ARGS+=(KSU_MANAGER_PACKAGE="$MANAGER_PACKAGE")
+fi
+
 make -C "$SRC" O="$OBJ" M="$BUILD_REPO/kernel" \
 	CONFIG_KSU=m \
 	CONFIG_KSU_SAMSUNG_KDP=y \
@@ -72,13 +110,20 @@ make -C "$SRC" O="$OBJ" M="$BUILD_REPO/kernel" \
 	CONFIG_DEBUG_INFO_BTF_MODULES= \
 	KBUILD_MODPOST_WARN=1 \
 	KSU_GIT_VERSION_VALID=1 \
+	KSU_GIT_VERSION="$KSU_GIT_VERSION" \
 	KSU_GIT_TAG="$KSU_TAG" \
+	"${EXTRA_ARGS[@]}" \
 	modules -j"$(nproc)"
 
 KO=$BUILD_REPO/kernel/kernelsu.ko
 [ -f "$KO" ] || die "kernelsu.ko was not produced"
 
 mkdir -p "$DIST"
+# DEBUG_INFO for modules inherits the kernel config (KASAN/BTF); strip only the
+# debug sections so the shipping module stays small without touching code.
+if [ -x "$CLANG_BIN/llvm-strip" ]; then
+	"$CLANG_BIN/llvm-strip" --strip-debug "$KO"
+fi
 cp -f "$KO" "$DIST/kernelsu.ko"
 echo "== built: $DIST/kernelsu.ko"
 

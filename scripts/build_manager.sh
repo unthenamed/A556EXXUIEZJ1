@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Build the renamed A556E manager APK from our KernelSU-Next-Samsung submodule.
+# The build copy lives in out/, so the submodule keeps only the ksud changes.
+set -euo pipefail
+
+ROOT=${ROOT:-/root/A556EXXUIEZJ1}
+KSU_REPO=${KSU_REPO:-$ROOT/third_party/KernelSU-Next-Samsung}
+BUILD=${BUILD:-$ROOT/out/manager/KernelSU-Next-Samsung}
+KSUD=${KSUD:-$ROOT/out/dist/a556e-user/ksud}
+DIST=${DIST:-$ROOT/out/dist/a556e-user}
+SDK=${SDK:-/root/android-sdk}
+JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-arm64}
+
+SPOOF_ENV=${SPOOF_ENV:-$ROOT/scripts/a556e-spoof.env}
+CERT_ENV=${CERT_ENV:-/root/keys/credentials.env}
+[ -f "$SPOOF_ENV" ] || { echo "missing $SPOOF_ENV" >&2; exit 1; }
+[ -f "$CERT_ENV" ] || { echo "missing $CERT_ENV" >&2; exit 1; }
+. "$SPOOF_ENV"
+. "$CERT_ENV"
+[ -x "$KSUD" ] || { echo "ksud not built yet: $KSUD" >&2; exit 1; }
+
+PKG=${MANAGER_PACKAGE:?}
+LABEL=${MANAGER_LABEL:-Updates}
+PKG_PATH=${PKG//./\/}
+WORDS=(${PKG//./ })
+
+echo "== manager package : $PKG"
+echo "== manager label   : $LABEL"
+
+# 1. Fresh copy of the manager project.
+rm -rf "$BUILD"
+mkdir -p "$(dirname "$BUILD")"
+cp -a "$KSU_REPO/manager" "$BUILD"
+# app/src/main/cpp/uapi symlinks five levels up to the repo-level uapi/.
+rm -rf "$(dirname "$BUILD")/uapi"
+cp -a "$KSU_REPO/uapi" "$(dirname "$BUILD")/uapi"
+
+# 2. Rename the package directories and rewrite every reference.
+for base in app/src/main/java app/src/main/aidl; do
+	d="$BUILD/$base/com/rifsxd/ksunext"
+	if [ -d "$d" ]; then
+		mkdir -p "$BUILD/$base/${WORDS[0]}/${WORDS[1]}"
+		mv "$d" "$BUILD/$base/${WORDS[0]}/${WORDS[1]}/${WORDS[2]}"
+		rmdir "$BUILD/$base/com/rifsxd" "$BUILD/$base/com" 2>/dev/null || true
+	fi
+done
+
+python3 - "$BUILD" "$PKG" <<'PY'
+import os, sys
+root, pkg = sys.argv[1], sys.argv[2]
+repl = {
+    "com.rifsxd.ksunext": pkg,
+    "com/rifsxd/ksunext": pkg.replace(".", "/"),
+    "com_rifsxd_ksunext": pkg.replace(".", "_"),
+}
+skip = {".gradle", ".git", ".kotlin", "build", "captures", ".cxx"}
+for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = [d for d in dirnames if d not in skip]
+    for name in filenames:
+        p = os.path.join(dirpath, name)
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = f.read()
+        except (UnicodeDecodeError, OSError):
+            continue
+        new = data
+        for a, b in repl.items():
+            new = new.replace(a, b)
+        if new != data:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(new)
+PY
+
+# 3. Neutral label + fixed version (no git in the build copy) + arm64 only.
+python3 - "$BUILD" "$LABEL" <<'PY'
+import os, re, sys
+root, label = sys.argv[1], sys.argv[2]
+gradle = os.path.join(root, "build.gradle.kts")
+s = open(gradle, encoding="utf-8").read()
+s = s.replace("val managerVersionCode by extra(getVersionCode())",
+              "val managerVersionCode by extra(33568)")
+s = s.replace("val managerVersionName by extra(getVersionName())",
+              'val managerVersionName by extra("v3.2.0-a556e")')
+s = s.replace('abiFilters("arm64-v8a", "x86_64", "riscv64")', 'abiFilters("arm64-v8a")')
+s = s.replace('abiFilters += listOf("arm64-v8a", "x86_64", "riscv64")',
+              'abiFilters += listOf("arm64-v8a")')
+open(gradle, "w", encoding="utf-8").write(s)
+
+for rel in ("app/src/main/res/values/strings.xml",
+            "app/src/main/res/values-zh-rCN/strings.xml"):
+    p = os.path.join(root, rel)
+    if not os.path.exists(p):
+        continue
+    s = open(p, encoding="utf-8").read()
+    s = re.sub(r'(<string name="app_name"[^>]*>).*?(</string>)',
+               r'\g<1>' + label + r'\g<2>', s, flags=re.S)
+    open(p, "w", encoding="utf-8").write(s)
+PY
+
+# 4. ksud as libksud.so (manager runs it from nativeLibraryDir).
+mkdir -p "$BUILD/app/src/main/jniLibs/arm64-v8a"
+cp -f "$KSUD" "$BUILD/app/src/main/jniLibs/arm64-v8a/libksud.so"
+
+# 5. Gradle properties: signing material + local SDK.
+{
+	echo 'android.experimental.enableNewResourceShrinker.preciseShrinking=true'
+	echo 'android.enableAppCompileTimeRClass=true'
+	echo 'android.useAndroidX=true'
+	echo 'org.gradle.parallel=true'
+	echo 'org.gradle.vfs.watch=true'
+	echo 'org.gradle.jvmargs=-Xmx3g'
+	echo 'android.r8.maxWorkers=4'
+	echo "KEYSTORE_FILE=$KEYSTORE_FILE"
+	echo "KEYSTORE_PASSWORD=$STORE_PASSWORD"
+	echo "KEY_ALIAS=$KEY_ALIAS"
+	echo "KEY_PASSWORD=$KEY_PASSWORD"
+} > "$BUILD/gradle.properties"
+echo "sdk.dir=$SDK" > "$BUILD/local.properties"
+
+# 6. Build.
+export JAVA_HOME
+export ANDROID_HOME=$SDK
+export ANDROID_SDK_ROOT=$SDK
+export PATH="$JAVA_HOME/bin:$PATH"
+cd "$BUILD"
+./gradlew --no-daemon clean assembleRelease
+
+APK=$(find "$BUILD/app/build/outputs/apk/release" -maxdepth 1 -name '*.apk' | head -1)
+[ -n "$APK" ] || { echo "APK not produced" >&2; exit 1; }
+mkdir -p "$DIST"
+cp -f "$APK" "$DIST/a556e-manager.apk"
+echo "== built: $DIST/a556e-manager.apk"
+"$SDK/build-tools/36.1.0/apksigner" verify --print-certs "$DIST/a556e-manager.apk" | grep -E 'Signer #1 certificate (DN|SHA-256)' || true

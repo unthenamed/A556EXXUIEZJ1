@@ -95,18 +95,35 @@ GitHub menolak file ≥ 100 MiB. File seperti `clang`, `libLLVM`, `liblldb`,
 
 Hasil build ditulis ke `out/dist/a556e-user/` (tidak masuk repo).
 
-### KernelSU (LKM)
+### KernelSU + SUSFS + manager
 
 `third_party/KernelSU-Next-Samsung` berisi integrasi KernelSU
-(submodule, branch `a556e`). Branch itu menyertakan LKM siap pakai
-`userspace/ksud/bin/aarch64/android14-6.1_kernelsu.ko`
-(sha256 `3995de7e…`) untuk late-load. Modul juga bisa dibangun ulang:
+(submodule, branch `a556e`). Semua modul dibangun dari source/objtree
+OSS ini sendiri (tidak memakai prebuilt pihak lain), memakai `.config`
+dan `Module.symvers` hasil build Kleaf:
 
 ```bash
-./scripts/build_kernelsu_lkm.sh
+./scripts/build_kernelsu_lkm.sh   # kernelsu.ko (cert + package manager)
+./scripts/build_susfs_lkm.sh      # android14-6.1_susfs_guard_lkm.ko
+./scripts/build_ksud.sh           # ksud + kedua LKM ter-embed
+./scripts/build_manager.sh        # manager APK (rename + sign)
 ```
 
-`ksud` dibangun dengan NDK r27c di `toolchains/ndk/android-ndk-r27c`.
+Identitas manager (paket acak + label netral) tetap, lihat
+`scripts/a556e-spoof.env`; keystore dan nilai cert-nya berada di luar
+repo (`/root/keys/`). `kernelsu.ko` dikompilasi dengan
+`KSU_NEXT_MANAGER_SIZE`/`KSU_NEXT_MANAGER_HASH` dari cert tersebut,
+jadi APK manager harus ditandatangani dengan key yang sama.
+
+`scripts/build_manager.sh` membutuhkan SDK Android di
+`/root/android-sdk` (platform 36, build-tools 36.1.0, NDK 29, CMake
+3.22.1) dan JDK 21. `ksud` dibangun dengan NDK r27c di
+`toolchains/ndk/android-ndk-r27c`.
+
+`ksud late-load` memuat `kernelsu.ko` lalu
+`susfs_guard_lkm.ko` secara otomatis; `samtimer/stage.sh` juga
+memasang APK manager sebelum menjalankan rantai. PlayIntegrityFix/
+Zygisk tetap modul manual yang dipasang dari aplikasi manager.
 
 ## Catatan
 
