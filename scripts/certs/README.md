@@ -1,7 +1,17 @@
-# Manager signing certificate (public part)
+# Manager signing material (public)
 
-`manager-cert.der` is the self-signed EC P-256 certificate used to sign
-`a556e-manager.apk` (package `gksglg.xqqehj.rfznpe`, label "Updates").
+Everything here is public on purpose: the certificate, the keystore, and
+the keystore passwords. This lets anyone rebuild and sign an
+`a556e-manager.apk` that the A556E `kernelsu.ko` recognises.
+
+| File | Purpose |
+|------|---------|
+| `manager-cert.der` | self-signed EC P-256 certificate (DER, public) |
+| `manager-cert.env` | DER size/hash baked into `kernelsu.ko` |
+| `a556e-manager.jks` | keystore with the private key (alias `a556e`) |
+| `credentials.env` | keystore/key passwords and relative keystore path |
+
+Certificate details:
 
 | Item | Value |
 |------|-------|
@@ -16,14 +26,23 @@
 bakes into `kernelsu.ko`. The APK must be signed with the matching key or
 the kernel will not treat it as the manager.
 
+`scripts/build_manager.sh` reads `credentials.env`, resolves
+`KEYSTORE_FILE` relative to this directory, and signs the APK with it. It
+then verifies the APK's signer hash against `manager-cert.env` and fails
+the build on a mismatch.
+
 Verify:
 
 ```bash
 openssl x509 -inform der -in manager-cert.der -noout -subject -dates -fingerprint -sha256
 sha256sum manager-cert.der   # == MANAGER_CERT_HASH
+keytool -list -keystore a556e-manager.jks \
+  -storepass "$(grep '^STORE_PASSWORD' credentials.env | cut -d= -f2-)"
 apksigner verify --print-certs ../path/to/a556e-manager.apk
 ```
 
-The private keystore (`a556e-manager.jks`) and its credentials are **not**
-in this repo; keep a backup, because a new APK signed with another key
-will not be recognised until the kernel is rebuilt with the new hash.
+Security note: because the private key is published, **anyone can sign a
+manager APK that the A556E kernel accepts**. Do not reuse this key for
+anything else, and do not treat the manager identity as a secret. If the
+key ever needs to be rotated, regenerate the keystore, update
+`manager-cert.env`, and rebuild `kernelsu.ko` so the new hash is embedded.

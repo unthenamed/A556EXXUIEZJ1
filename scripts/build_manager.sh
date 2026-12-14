@@ -12,13 +12,24 @@ SDK=${SDK:-/root/android-sdk}
 JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-arm64}
 
 SPOOF_ENV=${SPOOF_ENV:-$ROOT/scripts/a556e-spoof.env}
-CERT_ENV=${CERT_ENV:-/root/keys/credentials.env}
+if [ -z "${CERT_ENV:-}" ]; then
+	if [ -f "$ROOT/scripts/certs/credentials.env" ]; then
+		CERT_ENV=$ROOT/scripts/certs/credentials.env
+	else
+		CERT_ENV=/root/keys/credentials.env
+	fi
+fi
 PUB_ENV=${PUB_ENV:-$ROOT/scripts/certs/manager-cert.env}
 [ -f "$SPOOF_ENV" ] || { echo "missing $SPOOF_ENV" >&2; exit 1; }
 [ -f "$CERT_ENV" ] || { echo "missing $CERT_ENV" >&2; exit 1; }
 . "$SPOOF_ENV"
 . "$CERT_ENV"
 if [ -f "$PUB_ENV" ]; then . "$PUB_ENV"; fi
+case "${KEYSTORE_FILE:-}" in
+	/*) ;;
+	*) KEYSTORE_FILE="$(cd "$(dirname "$CERT_ENV")" && pwd)/$KEYSTORE_FILE" ;;
+esac
+[ -f "$KEYSTORE_FILE" ] || { echo "missing keystore $KEYSTORE_FILE" >&2; exit 1; }
 [ -x "$KSUD" ] || { echo "ksud not built yet: $KSUD" >&2; exit 1; }
 
 PKG=${MANAGER_PACKAGE:?}
