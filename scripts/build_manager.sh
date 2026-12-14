@@ -25,9 +25,13 @@ PKG=${MANAGER_PACKAGE:?}
 LABEL=${MANAGER_LABEL:-Updates}
 PKG_PATH=${PKG//./\/}
 WORDS=(${PKG//./ })
+KSU_COUNT=$(git -C "$KSU_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
+VERSION_CODE=${VERSION_CODE:-$((30000 + KSU_COUNT))}
+VERSION_NAME=${VERSION_NAME:-v3.2.0-a556e}
 
 echo "== manager package : $PKG"
 echo "== manager label   : $LABEL"
+echo "== version         : $VERSION_NAME ($VERSION_CODE)"
 
 # 1. Fresh copy of the manager project.
 rm -rf "$BUILD"
@@ -74,15 +78,15 @@ for dirpath, dirnames, filenames in os.walk(root):
 PY
 
 # 3. Neutral label + fixed version (no git in the build copy) + arm64 only.
-python3 - "$BUILD" "$LABEL" <<'PY'
+python3 - "$BUILD" "$LABEL" "$VERSION_CODE" "$VERSION_NAME" <<'PY'
 import os, re, sys
-root, label = sys.argv[1], sys.argv[2]
+root, label, vcode, vname = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 gradle = os.path.join(root, "build.gradle.kts")
 s = open(gradle, encoding="utf-8").read()
 s = s.replace("val managerVersionCode by extra(getVersionCode())",
-              "val managerVersionCode by extra(33568)")
+              "val managerVersionCode by extra(%s)" % vcode)
 s = s.replace("val managerVersionName by extra(getVersionName())",
-              'val managerVersionName by extra("v3.2.0-a556e")')
+              'val managerVersionName by extra("%s")' % vname)
 s = s.replace('abiFilters("arm64-v8a", "x86_64", "riscv64")', 'abiFilters("arm64-v8a")')
 s = s.replace('abiFilters += listOf("arm64-v8a", "x86_64", "riscv64")',
               'abiFilters += listOf("arm64-v8a")')
