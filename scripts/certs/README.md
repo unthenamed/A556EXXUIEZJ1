@@ -1,7 +1,7 @@
 # Manager signing certificate (public part)
 
 `manager-cert.der` is the self-signed EC P-256 certificate used to sign
-`a556e-manager.apk` (package `qgocah.klayxz.oiujyt`, label "Updates").
+`a556e-manager.apk` (package `gksglg.xqqehj.rfznpe`, label "Updates").
 
 | Item | Value |
 |------|-------|
