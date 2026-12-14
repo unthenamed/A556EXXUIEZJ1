@@ -13,10 +13,12 @@ JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-arm64}
 
 SPOOF_ENV=${SPOOF_ENV:-$ROOT/scripts/a556e-spoof.env}
 CERT_ENV=${CERT_ENV:-/root/keys/credentials.env}
+PUB_ENV=${PUB_ENV:-$ROOT/scripts/certs/manager-cert.env}
 [ -f "$SPOOF_ENV" ] || { echo "missing $SPOOF_ENV" >&2; exit 1; }
 [ -f "$CERT_ENV" ] || { echo "missing $CERT_ENV" >&2; exit 1; }
 . "$SPOOF_ENV"
 . "$CERT_ENV"
+if [ -f "$PUB_ENV" ]; then . "$PUB_ENV"; fi
 [ -x "$KSUD" ] || { echo "ksud not built yet: $KSUD" >&2; exit 1; }
 
 PKG=${MANAGER_PACKAGE:?}
@@ -130,4 +132,13 @@ APK=$(find "$BUILD/app/build/outputs/apk/release" -maxdepth 1 -name '*.apk' | he
 mkdir -p "$DIST"
 cp -f "$APK" "$DIST/a556e-manager.apk"
 echo "== built: $DIST/a556e-manager.apk"
-"$SDK/build-tools/36.1.0/apksigner" verify --print-certs "$DIST/a556e-manager.apk" | grep -E 'Signer #1 certificate (DN|SHA-256)' || true
+SIGNER=$("$SDK/build-tools/36.1.0/apksigner" verify --print-certs "$DIST/a556e-manager.apk" |
+	grep 'Signer #1 certificate SHA-256 digest' | awk '{print $NF}')
+echo "== signer SHA-256: ${SIGNER:-unknown}"
+if [ -n "${MANAGER_CERT_HASH:-}" ] && [ -n "$SIGNER" ]; then
+	if [ "$SIGNER" != "$MANAGER_CERT_HASH" ]; then
+		echo "error: APK cert hash does not match the hash baked into kernelsu.ko" >&2
+		exit 1
+	fi
+	echo "== certificate matches scripts/certs/manager-cert.env"
+fi

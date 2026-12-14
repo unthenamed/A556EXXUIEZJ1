@@ -110,10 +110,13 @@ dan `Module.symvers` hasil build Kleaf:
 ```
 
 Identitas manager (paket acak + label netral) tetap, lihat
-`scripts/a556e-spoof.env`; keystore dan nilai cert-nya berada di luar
-repo (`/root/keys/`). `kernelsu.ko` dikompilasi dengan
+`scripts/a556e-spoof.env`. Sertifikat **publik** manager ada di
+`scripts/certs/` (`manager-cert.der` + `manager-cert.env`, SHA-256
+`fb0cd35d…`, 376 byte); keystore privatnya tetap di luar repo
+(`/root/keys/`). `kernelsu.ko` dikompilasi dengan
 `KSU_NEXT_MANAGER_SIZE`/`KSU_NEXT_MANAGER_HASH` dari cert tersebut,
 jadi APK manager harus ditandatangani dengan key yang sama.
+`build_manager.sh` memverifikasi hash cert APK terhadap nilai itu.
 
 `scripts/build_manager.sh` membutuhkan SDK Android di
 `/root/android-sdk` (platform 36, build-tools 36.1.0, NDK 29, CMake
