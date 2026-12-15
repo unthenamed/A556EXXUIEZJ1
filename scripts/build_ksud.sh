@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build ksud (aarch64-linux-android) from our submodule with the two LKM
-# assets already placed in userspace/ksud/bin/aarch64 by the LKM scripts.
+# Build ksud (aarch64-linux-android) from our submodule.  The two LKM assets
+# are staged from our own OSS/Kleaf builds in out/dist; the KernelSU repo
+# keeps no prebuilt kernel modules.
 set -euo pipefail
 
 ROOT=${ROOT:-/root/A556EXXUIEZJ1}
@@ -24,8 +25,28 @@ if [ -x "$RUSTUP_TC/bin/rustc" ]; then
 fi
 
 [ -x "$NDKBIN/aarch64-linux-android${API}-clang" ] || die "NDK clang not found in $NDKBIN"
-[ -f "$KSUD_DIR/bin/aarch64/android14-6.1_kernelsu.ko" ] || die "ksud asset kernelsu.ko missing"
-[ -f "$KSUD_DIR/bin/aarch64/android14-6.1_susfs_guard_lkm.ko" ] || die "ksud asset susfs ko missing"
+
+KSU_KO=$DIST/kernelsu.ko
+SUSFS_KO=$DIST/android14-6.1_susfs_guard_lkm.ko
+if [ ! -f "$KSU_KO" ] || [ ! -f "$SUSFS_KO" ]; then
+	echo "== LKM artifacts missing; building them from the OSS objtree"
+	[ -f "$KSU_KO" ] || bash "$ROOT/scripts/build_kernelsu_lkm.sh"
+	[ -f "$SUSFS_KO" ] || bash "$ROOT/scripts/build_susfs_lkm.sh"
+fi
+[ -f "$KSU_KO" ] || die "kernelsu.ko missing (run scripts/build_kernelsu_lkm.sh)"
+[ -f "$SUSFS_KO" ] || die "susfs_guard_lkm.ko missing (run scripts/build_susfs_lkm.sh)"
+
+# rust-embed reads these paths at compile time.  They stay gitignored and are
+# removed again when this script exits, so the KernelSU tree stays clean.
+LKM_AARCH64=$KSUD_DIR/bin/aarch64
+mkdir -p "$LKM_AARCH64"
+cp -f "$KSU_KO" "$LKM_AARCH64/android14-6.1_kernelsu.ko"
+cp -f "$SUSFS_KO" "$LKM_AARCH64/android14-6.1_susfs_guard_lkm.ko"
+cleanup_lkm_assets() {
+	rm -f "$LKM_AARCH64/android14-6.1_kernelsu.ko" \
+	      "$LKM_AARCH64/android14-6.1_susfs_guard_lkm.ko"
+}
+trap cleanup_lkm_assets EXIT
 
 export ANDROID_NDK_HOME=$NDK
 export ANDROID_NDK_ROOT=$NDK

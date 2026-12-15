@@ -109,6 +109,11 @@ dan `Module.symvers` hasil build Kleaf:
 ./scripts/build_manager.sh        # manager APK (rename + sign)
 ```
 
+`build_ksud.sh` men-stage kedua LKM dari `out/dist/a556e-user/` saat
+compile lalu menghapusnya lagi, jadi repo KernelSU tidak menyimpan `.ko`
+hasil build. Yang tetap ada di sana hanya binary runtime upstream
+(`busybox`, `waitsys`, `bootctl`) dan `gradle-wrapper.jar`.
+
 Identitas manager (paket acak + label netral) tetap, lihat
 `scripts/a556e-spoof.env`. Semua material signing manager bersifat
 **publik** dan ada di `scripts/certs/`: `manager-cert.der`,
