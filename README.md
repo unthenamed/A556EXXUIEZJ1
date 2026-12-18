@@ -130,10 +130,16 @@ dikenali kernel; jangan pakai key ini untuk hal lain.
 3.22.1) dan JDK 21. `ksud` dibangun dengan NDK r27c di
 `toolchains/ndk/android-ndk-r27c`.
 
-`ksud late-load` memuat `kernelsu.ko` lalu
-`susfs_guard_lkm.ko` secara otomatis; `samtimer/stage.sh` juga
-memasang APK manager sebelum menjalankan rantai. PlayIntegrityFix/
-Zygisk tetap modul manual yang dipasang dari aplikasi manager.
+`ksud late-load` memuat `kernelsu.ko` lalu mencoba
+`susfs_guard_lkm.ko`. Di Samsung (RKP/KDP pada EL2) guard tersebut
+**tidak dimuat**: `patch_memory.c`-nya menulis `.rodata` lewat fixmap
+(`security_hook_heads`/`selinux_hooks`) yang ditolak EL2 dan me-reset
+device. `susfsd::load()` melewati guard di perangkat Samsung, dan
+`susfs_guard_lkm.ko` sendiri sekarang mengembalikan `-EOPNOTSUPP` sebelum
+menyentuh fixmap sehingga gagal dengan bersih bila dipanggil langsung.
+KernelSU tetap berjalan (memakai kprobe/tanpa patch teks); fitur kernel
+SUSFS (hiding path/mount) tidak aktif sampai guard punya fallback non-fixmap.
+`samtimer/stage.sh` memasang APK manager sebelum menjalankan rantai.
 
 ## Catatan
 

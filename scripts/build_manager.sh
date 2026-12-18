@@ -36,8 +36,10 @@ PKG=${MANAGER_PACKAGE:?}
 LABEL=${MANAGER_LABEL:-Updates}
 PKG_PATH=${PKG//./\/}
 WORDS=(${PKG//./ })
-KSU_COUNT=$(git -C "$KSU_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
-VERSION_CODE=${VERSION_CODE:-$((30000 + KSU_COUNT))}
+# Version code is pinned to the A556E manager release identity (33569) so
+# KernelSU submodule commits do not silently change the installed APK's
+# version.  Override VERSION_CODE only for a deliberate new manager release.
+VERSION_CODE=${VERSION_CODE:-33569}
 VERSION_NAME=${VERSION_NAME:-v3.2.0-a556e}
 
 echo "== manager package : $PKG"
