@@ -33,7 +33,7 @@ esac
 [ -x "$KSUD" ] || { echo "ksud not built yet: $KSUD" >&2; exit 1; }
 
 PKG=${MANAGER_PACKAGE:?}
-LABEL=${MANAGER_LABEL:-Updates}
+LABEL=${MANAGER_LABEL:-Permission}
 PKG_PATH=${PKG//./\/}
 WORDS=(${PKG//./ })
 # Version code is pinned to the A556E manager release identity (33569) so
@@ -90,9 +90,10 @@ for dirpath, dirnames, filenames in os.walk(root):
                 f.write(new)
 PY
 
-# 3. Neutral label + fixed version (no git in the build copy) + arm64 only.
+# 3. Neutral label + fixed version (no git in the build copy) + arm64 only,
+#    plus manifest-visible class/alias/style/native-lib neutralization.
 python3 - "$BUILD" "$LABEL" "$VERSION_CODE" "$VERSION_NAME" <<'PY'
-import os, re, sys
+import glob, os, re, sys
 root, label, vcode, vname = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 gradle = os.path.join(root, "build.gradle.kts")
 s = open(gradle, encoding="utf-8").read()
@@ -105,20 +106,84 @@ s = s.replace('abiFilters += listOf("arm64-v8a", "x86_64", "riscv64")',
               'abiFilters += listOf("arm64-v8a")')
 open(gradle, "w", encoding="utf-8").write(s)
 
-for rel in ("app/src/main/res/values/strings.xml",
-            "app/src/main/res/values-zh-rCN/strings.xml"):
-    p = os.path.join(root, rel)
-    if not os.path.exists(p):
-        continue
+# Every locale must show the neutral label, not just the default resource.
+for p in glob.glob(os.path.join(root, "app/src/main/res/values*/strings.xml")):
     s = open(p, encoding="utf-8").read()
     s = re.sub(r'(<string name="app_name"[^>]*>).*?(</string>)',
-               r'\g<1>' + label + r'\g<2>', s, flags=re.S)
+               lambda m: m.group(1) + label + m.group(2), s, flags=re.S)
     open(p, "w", encoding="utf-8").write(s)
+
+# Neutralize identifiers that are visible in the manifest or package metadata.
+# Rename the application source file too so the class name is not a fingerprint.
+app_dir = os.path.join(root, "app/src/main/java")
+for dirpath, _, filenames in os.walk(app_dir):
+    for name in filenames:
+        if name == "KernelSUApplication.kt":
+            os.rename(os.path.join(dirpath, name),
+                      os.path.join(dirpath, "RuntimeApplication.kt"))
+
+# The CMake source file follows its target name so the native build stays valid.
+cpp_dir = os.path.join(root, "app/src/main/cpp")
+adbroot_cc = os.path.join(cpp_dir, "adbroot.cc")
+if os.path.exists(adbroot_cc):
+    os.rename(adbroot_cc, os.path.join(cpp_dir, "apphelper.cc"))
+
+replacements = [
+    (r"\bKernelSUApplication\b", "RuntimeApplication"),
+    (r"\bFlashModules\b", "ArchiveBundles"),
+    (r"\bFlashAnyKernel\b", "ArchiveLegacy"),
+    (r"\bFlashModule\b", "ArchiveOpener"),
+    (r"\bTheme\.KernelSU\b", "Theme.Runtime"),
+    (r'"kernelsu"', '"appcore"'),
+    (r"libksud\.so", "libappexec.so"),
+    (r"libadbroot\.so", "libapphelper.so"),
+    (r"libkernelsu\.so", "libappcore.so"),
+]
+text_exts = {".kt", ".java", ".xml", ".cc", ".c", ".h", ".cpp",
+             ".kts", ".gradle", ".txt", ".md", ".sh", ".pro"}
+skip = {".gradle", ".git", ".kotlin", "build", "captures", ".cxx"}
+for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = [d for d in dirnames if d not in skip]
+    for name in filenames:
+        p = os.path.join(dirpath, name)
+        if os.path.splitext(name)[1] not in text_exts and name not in {
+            "CMakeLists.txt", "AndroidManifest.xml", "shortcuts.xml",
+            "update_binary.sh", "update-binary", "updater-script",
+        }:
+            continue
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = f.read()
+        except (UnicodeDecodeError, OSError):
+            continue
+        new = data
+        for pat, repl in replacements:
+            new = re.sub(pat, repl, new)
+        if os.path.basename(p) == "CMakeLists.txt":
+            new = re.sub(r"\bkernelsu\b", "appcore", new)
+            new = re.sub(r"\badbroot\b", "apphelper", new)
+        # Keep the display string neutral in user-facing installer/UI strings.
+        if os.path.basename(p) in {"update_binary.sh", "updater_script.sh"}:
+            new = new.replace("KernelSU-Next", label)
+        if p.endswith("app/build.gradle.kts"):
+            new = new.replace("KernelSU_Next_", "Permission_")
+        if os.path.basename(p) == "settings.gradle.kts":
+            new = new.replace('rootProject.name = "KernelSU-Next"',
+                              'rootProject.name = "Permission"')
+        if os.path.basename(p) in {"MainActivity.kt", "Flash.kt",
+                                   "Module.kt", "Install.kt", "Settings.kt",
+                                   "LogEvent.kt", "ExecuteModuleAction.kt"}:
+            new = new.replace("KernelSU_Next_", "Permission_")
+        if os.path.basename(p) in {"jni.cc", "RuntimeApplication.kt"}:
+            new = new.replace("KernelSU-Next", label)
+        if new != data:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(new)
 PY
 
-# 4. ksud as libksud.so (manager runs it from nativeLibraryDir).
+# 4. ksud as a neutrally named native library (manager runs it from nativeLibraryDir).
 mkdir -p "$BUILD/app/src/main/jniLibs/arm64-v8a"
-cp -f "$KSUD" "$BUILD/app/src/main/jniLibs/arm64-v8a/libksud.so"
+cp -f "$KSUD" "$BUILD/app/src/main/jniLibs/arm64-v8a/libappexec.so"
 
 # 5. Gradle properties: signing material + local SDK.
 {
