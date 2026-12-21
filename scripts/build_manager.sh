@@ -33,7 +33,8 @@ esac
 [ -x "$KSUD" ] || { echo "ksud not built yet: $KSUD" >&2; exit 1; }
 
 PKG=${MANAGER_PACKAGE:?}
-LABEL=${MANAGER_LABEL:-Permission}
+LABEL=${MANAGER_LABEL:-Updates}
+LABEL_PREFIX=${LABEL}_
 PKG_PATH=${PKG//./\/}
 WORDS=(${PKG//./ })
 # Version code is pinned to the A556E manager release identity (33569) so
@@ -92,9 +93,9 @@ PY
 
 # 3. Neutral label + fixed version (no git in the build copy) + arm64 only,
 #    plus manifest-visible class/alias/style/native-lib neutralization.
-python3 - "$BUILD" "$LABEL" "$VERSION_CODE" "$VERSION_NAME" <<'PY'
+python3 - "$BUILD" "$LABEL" "$VERSION_CODE" "$VERSION_NAME" "$LABEL_PREFIX" <<'PY'
 import glob, os, re, sys
-root, label, vcode, vname = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+root, label, vcode, vname, label_prefix = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
 gradle = os.path.join(root, "build.gradle.kts")
 s = open(gradle, encoding="utf-8").read()
 s = s.replace("val managerVersionCode by extra(getVersionCode())",
@@ -166,14 +167,14 @@ for dirpath, dirnames, filenames in os.walk(root):
         if os.path.basename(p) in {"update_binary.sh", "updater_script.sh"}:
             new = new.replace("KernelSU-Next", label)
         if p.endswith("app/build.gradle.kts"):
-            new = new.replace("KernelSU_Next_", "Permission_")
+            new = new.replace("KernelSU_Next_", label_prefix)
         if os.path.basename(p) == "settings.gradle.kts":
             new = new.replace('rootProject.name = "KernelSU-Next"',
-                              'rootProject.name = "Permission"')
+                              'rootProject.name = "%s"' % label)
         if os.path.basename(p) in {"MainActivity.kt", "Flash.kt",
                                    "Module.kt", "Install.kt", "Settings.kt",
                                    "LogEvent.kt", "ExecuteModuleAction.kt"}:
-            new = new.replace("KernelSU_Next_", "Permission_")
+            new = new.replace("KernelSU_Next_", label_prefix)
         if os.path.basename(p) in {"jni.cc", "RuntimeApplication.kt"}:
             new = new.replace("KernelSU-Next", label)
         if new != data:
